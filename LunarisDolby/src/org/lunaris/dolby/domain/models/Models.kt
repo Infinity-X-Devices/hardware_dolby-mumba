@@ -77,6 +77,14 @@ data class ActiveAudioDevice(
     }
 }
 
+data class SpatialAudioState(
+    val supported: Boolean = false,
+    val available: Boolean = false,
+    val enabled: Boolean = false,
+    val headTrackingAvailable: Boolean = false,
+    val headTrackingEnabled: Boolean = false
+)
+
 sealed class DolbyUiState {
     object Loading : DolbyUiState()
     data class Success(
@@ -84,7 +92,8 @@ sealed class DolbyUiState {
         val profileSettings: ProfileSettings,
         val currentPresetName: String,
         val isOnSpeaker: Boolean,
-        val activeAudioDevice: ActiveAudioDevice
+        val activeAudioDevice: ActiveAudioDevice,
+        val spatialAudio: SpatialAudioState = SpatialAudioState()
     ) : DolbyUiState()
     data class Error(val message: String) : DolbyUiState()
 }

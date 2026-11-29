@@ -31,6 +31,8 @@ object DolbyConstants {
     const val PREF_PRESETS_MIGRATED = "presets_migrated"
     const val PREF_BAND_MODE = "dolby_band_mode"
     const val PREF_DEVICE_STATE_MEMORY = "device_state_memory_enabled"
+    const val PREF_SPATIAL_AUDIO = "dolby_spatial_audio"
+    const val PREF_HEAD_TRACKING = "dolby_head_tracking"
     
     const val PREF_FILE_PRESETS = "presets"
 

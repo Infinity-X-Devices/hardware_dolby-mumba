@@ -46,7 +46,12 @@
     <string name="dolby_dialogue_enhancer_summary">Improves clarity of voices and speech</string>  
     <string name="dolby_spk_virtualizer_summary">Creates virtual surround sound on speakers</string>  
     <string name="dolby_hp_virtualizer_summary">Creates virtual surround sound on headphones</string>  
-    <string name="dolby_volume_leveler_summary">Balances volume for a consistent listening experience</string>  
+    <string name="dolby_volume_leveler_summary">Balances volume for a consistent listening experience</string>
+    <string name="dolby_spatial_audio">Spatial Audio</string>
+    <string name="dolby_spatial_audio_summary">Creates an immersive 3D soundstage for supported media</string>
+    <string name="dolby_spatial_audio_unavailable">Not available for the current audio output</string>
+    <string name="dolby_head_tracking">Head tracking</string>
+    <string name="dolby_head_tracking_summary">Dynamically adjusts sound as you move your head</string>
     <string name="dolby_connect_headphones">Connect headphones</string>
     <string name="dolby_reset_all">Reset profiles</string>
     <string name="dolby_reset_all_message">This will reset all profiles to factory defaults.</string>

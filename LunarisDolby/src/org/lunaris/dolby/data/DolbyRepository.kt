@@ -8,8 +8,10 @@ package org.lunaris.dolby.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioAttributes
+import android.media.AudioDeviceAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.Spatializer
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.DolbyConstants.DsParam
 import org.lunaris.dolby.R
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class DolbyRepository(private val context: Context) : AutoCloseable {
 
     private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val spatializer: Spatializer? = runCatching { audioManager?.spatializer }.getOrNull()
     private var dolbyEffect = createDolbyEffect()
     
     private val defaultPrefs = context.getSharedPreferences("dolby_prefs", Context.MODE_PRIVATE)
@@ -37,6 +40,28 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     
     private val _currentProfile = MutableStateFlow(0)
     val currentProfile: StateFlow<Int> = _currentProfile.asStateFlow()
+
+    private val _spatialAudioStateVersion = MutableStateFlow(0L)
+    val spatialAudioStateVersion: StateFlow<Long> = _spatialAudioStateVersion.asStateFlow()
+
+    private val spatializerStateListener = object : Spatializer.OnSpatializerStateChangedListener {
+        override fun onSpatializerEnabledChanged(spat: Spatializer, enabled: Boolean) {
+            notifySpatialAudioChanged()
+        }
+
+        override fun onSpatializerAvailableChanged(spat: Spatializer, available: Boolean) {
+            notifySpatialAudioChanged()
+        }
+    }
+
+    private val headTrackerAvailableListener =
+        Spatializer.OnHeadTrackerAvailableListener { _, _ ->
+            notifySpatialAudioChanged()
+        }
+
+    init {
+        registerSpatializerListeners()
+    }
 
     val stereoWideningSupported = context.resources.getBoolean(R.bool.dolby_stereo_widening_supported)
     val volumeLevelerSupported = context.resources.getBoolean(R.bool.dolby_volume_leveler_supported)
@@ -929,10 +954,131 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
     
+    private fun registerSpatializerListeners() {
+        val spat = spatializer ?: return
+        try {
+            if (spat.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE) {
+                spat.addOnSpatializerStateChangedListener(context.mainExecutor, spatializerStateListener)
+                spat.addOnHeadTrackerAvailableListener(context.mainExecutor, headTrackerAvailableListener)
+            }
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Failed to register spatializer listeners: ${e.message}")
+        }
+    }
+
+    private fun unregisterSpatializerListeners() {
+        val spat = spatializer ?: return
+        try {
+            spat.removeOnSpatializerStateChangedListener(spatializerStateListener)
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error removing spatializer state listener: ${e.message}")
+        }
+        try {
+            spat.removeOnHeadTrackerAvailableListener(headTrackerAvailableListener)
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error removing head tracker listener: ${e.message}")
+        }
+    }
+
+    private fun notifySpatialAudioChanged() {
+        if (!isReleased) {
+            _spatialAudioStateVersion.value = _spatialAudioStateVersion.value + 1L
+        }
+    }
+
+    private fun resolveSpatializerDeviceAttributes(device: AudioDeviceInfo? = getCurrentOutputDevice()): AudioDeviceAttributes? {
+        val targetDevice = device ?: return null
+        return AudioDeviceAttributes(
+            AudioDeviceAttributes.ROLE_OUTPUT,
+            targetDevice.type,
+            targetDevice.address ?: ""
+        )
+    }
+
+    private fun Spatializer.isDeviceCompatible(deviceAttr: AudioDeviceAttributes): Boolean {
+        return try {
+            compatibleAudioDevices.any { existing ->
+                existing.type == deviceAttr.type &&
+                    (deviceAttr.address.isEmpty() || existing.address == deviceAttr.address)
+            }
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error reading compatible audio devices: ${e.message}")
+            false
+        }
+    }
+
+    fun getSpatialAudioState(): SpatialAudioState {
+        val spat = spatializer ?: return SpatialAudioState()
+        return try {
+            val supported = spat.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE
+            if (!supported) return SpatialAudioState()
+
+            val deviceAttr = resolveSpatializerDeviceAttributes()
+            val availableForDevice = deviceAttr == null || spat.isAvailableForDevice(deviceAttr)
+            val available = spat.isAvailable && availableForDevice
+            val enabled = available && spat.isEnabled && (deviceAttr == null || spat.isDeviceCompatible(deviceAttr))
+            val headTrackingAvailable = enabled && deviceAttr != null && spat.hasHeadTracker(deviceAttr)
+            val headTrackingEnabled = headTrackingAvailable && deviceAttr != null && spat.isHeadTrackerEnabled(deviceAttr)
+
+            SpatialAudioState(
+                supported = true,
+                available = available,
+                enabled = enabled,
+                headTrackingAvailable = headTrackingAvailable,
+                headTrackingEnabled = headTrackingEnabled
+            )
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error reading spatial audio state: ${e.message}")
+            SpatialAudioState()
+        }
+    }
+
+    fun setSpatialAudioEnabled(enabled: Boolean) {
+        if (isReleased) return
+        val spat = spatializer ?: return
+        try {
+            if (spat.immersiveAudioLevel == Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE) return
+            val deviceAttr = resolveSpatializerDeviceAttributes()
+            if (enabled) {
+                spat.setEnabled(true)
+                if (deviceAttr != null && !spat.isDeviceCompatible(deviceAttr)) {
+                    spat.addCompatibleAudioDevice(deviceAttr)
+                }
+            } else {
+                if (deviceAttr != null && spat.isDeviceCompatible(deviceAttr)) {
+                    spat.removeCompatibleAudioDevice(deviceAttr)
+                }
+                if (spat.compatibleAudioDevices.isEmpty()) {
+                    spat.setEnabled(false)
+                }
+            }
+            defaultPrefs.edit().putBoolean(DolbyConstants.PREF_SPATIAL_AUDIO, enabled).apply()
+            notifySpatialAudioChanged()
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error setting spatial audio enabled=$enabled: ${e.message}")
+        }
+    }
+
+    fun setHeadTrackingEnabled(enabled: Boolean) {
+        if (isReleased) return
+        val spat = spatializer ?: return
+        try {
+            val deviceAttr = resolveSpatializerDeviceAttributes() ?: return
+            if (spat.hasHeadTracker(deviceAttr)) {
+                spat.setHeadTrackerEnabled(enabled, deviceAttr)
+                defaultPrefs.edit().putBoolean(DolbyConstants.PREF_HEAD_TRACKING, enabled).apply()
+                notifySpatialAudioChanged()
+            }
+        } catch (e: Exception) {
+            DolbyConstants.dlog(TAG, "Error setting head tracking enabled=$enabled: ${e.message}")
+        }
+    }
+
     private fun release() {
         if (!isReleased) {
             DolbyConstants.dlog(TAG, "Releasing repository resources")
             isReleased = true
+            unregisterSpatializerListeners()
             try {
                 dolbyEffect.release()
             } catch (e: Exception) {

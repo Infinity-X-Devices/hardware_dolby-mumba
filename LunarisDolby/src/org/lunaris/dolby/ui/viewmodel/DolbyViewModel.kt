@@ -28,6 +28,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     
     private var audioOutputStateJob: Job? = null
     private var profileChangeJob: Job? = null
+    private var spatialAudioStateJob: Job? = null
     @Volatile private var isCleared = false
 
     init {
@@ -35,6 +36,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
         loadSettings()
         observeAudioOutputState()
         observeProfileChanges()
+        observeSpatialAudioChanges()
     }
     
     private fun observeAudioOutputState() {
@@ -55,6 +57,17 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
             repository.currentProfile.collect {
                 if (!isCleared) {
                     DolbyConstants.dlog(TAG, "Profile changed to: $it")
+                    loadSettings()
+                }
+            }
+        }
+    }
+
+    private fun observeSpatialAudioChanges() {
+        spatialAudioStateJob?.cancel()
+        spatialAudioStateJob = viewModelScope.launch {
+            repository.spatialAudioStateVersion.drop(1).collect {
+                if (!isCleared) {
                     loadSettings()
                 }
             }
@@ -101,7 +114,8 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
                         profileSettings = profileSettings,
                         currentPresetName = repository.getPresetName(profile),
                         isOnSpeaker = repository.isOnSpeaker.value,
-                        activeAudioDevice = repository.activeAudioDevice.value
+                        activeAudioDevice = repository.activeAudioDevice.value,
+                        spatialAudio = repository.getSpatialAudioState()
                     )
                 }
             } catch (e: Exception) {
@@ -295,6 +309,28 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setSpatialAudioEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.setSpatialAudioEnabled(enabled)
+                loadSettings()
+            } catch (e: Exception) {
+                DolbyConstants.dlog(TAG, "Error setting spatial audio: ${e.message}")
+            }
+        }
+    }
+
+    fun setHeadTrackingEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                repository.setHeadTrackingEnabled(enabled)
+                loadSettings()
+            } catch (e: Exception) {
+                DolbyConstants.dlog(TAG, "Error setting head tracking: ${e.message}")
+            }
+        }
+    }
+
     fun resetAllProfiles() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -322,6 +358,8 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
         audioOutputStateJob = null
         profileChangeJob?.cancel()
         profileChangeJob = null
+        spatialAudioStateJob?.cancel()
+        spatialAudioStateJob = null
         repository.close()
         super.onCleared()
     }
