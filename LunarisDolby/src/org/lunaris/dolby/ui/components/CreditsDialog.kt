@@ -160,6 +160,12 @@ fun CreditsDialog(
             githubUsername = "pabloescobar-reborn",
             contribution = "AutoEQ headphone correction profiles",
             isHighlighted = true
+        ),
+        Contributor(
+            name = "NoEscape.exe",
+            githubUsername = "lostsignal-502",
+            contribution = "Material 3 Expressive UI redesign, equalizer import/export, Spatial Audio and Head Tracking support",
+            isHighlighted = true
         )
     )
 

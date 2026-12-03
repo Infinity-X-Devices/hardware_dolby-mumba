@@ -81,7 +81,7 @@ fun DolbyPageHeading(
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmallEmphasized,
+            style = MaterialTheme.typography.headlineLargeEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() },
         )

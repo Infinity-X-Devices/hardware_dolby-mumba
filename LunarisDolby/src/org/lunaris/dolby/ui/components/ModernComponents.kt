@@ -7,18 +7,12 @@
 
 package org.lunaris.dolby.ui.components
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -53,8 +47,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -367,256 +359,6 @@ fun DolbyLogo(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun DolbyMainCard(
-    enabled: Boolean,
-    onEnabledChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    statusText: String? = null,
-    outputDeviceText: String? = null,
-    outputDeviceIcon: ImageVector? = null
-) {
-    val haptic = rememberHapticFeedback()
-    val scope = rememberCoroutineScope()
-    val interactionSource = remember { MutableInteractionSource() }
-
-    val containerColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_power_container",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_power_content",
-    )
-    val logoContainerColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_logo_bg",
-    )
-    val logoTintColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_logo_tint",
-    )
-    val waveBarColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_wave_bar",
-    )
-    val waveAccentColor by animateColorAsState(
-        targetValue = if (enabled) {
-            MaterialTheme.colorScheme.tertiary
-        } else {
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "dolby_wave_accent",
-    )
-    val logoScale by animateFloatAsState(
-        targetValue = if (enabled) 1f else 0.94f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "dolby_logo_scale"
-    )
-    val logoRotation by animateFloatAsState(
-        targetValue = if (enabled) 0f else -8f,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "dolby_logo_rotation"
-    )
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .expressivePress(interactionSource = interactionSource, scaleDown = 0.98f),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = containerColor,
-        contentColor = contentColor,
-        border = if (!enabled) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        } else {
-            null
-        }
-    ) {
-        Column(
-            modifier = Modifier
-                .toggleable(
-                    value = enabled,
-                    interactionSource = interactionSource,
-                    indication = LocalIndication.current,
-                    role = Role.Switch,
-                    onValueChange = {
-                        scope.launch {
-                            haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
-                        }
-                        onEnabledChange(it)
-                    },
-                )
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Surface(
-                    shape = if (enabled) {
-                        MaterialShapes.Cookie9Sided.toShape()
-                    } else {
-                        RoundedCornerShape(24.dp)
-                    },
-                    color = logoContainerColor,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .graphicsLayer {
-                            scaleX = logoScale
-                            scaleY = logoScale
-                            rotationZ = logoRotation
-                        },
-                ) {
-                    DolbyLogo(
-                        modifier = Modifier.padding(18.dp),
-                        leftColor = logoTintColor,
-                        rightColor = logoTintColor,
-                    )
-                }
-                AnimatedWaveformBanner(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp),
-                    barColor = waveBarColor,
-                    accentColor = waveAccentColor,
-                    barCount = 28,
-                    animated = enabled,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.dolby_enable),
-                        style = MaterialTheme.typography.headlineSmallEmphasized,
-                    )
-                    val statusMotionScheme = MaterialTheme.motionScheme
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = statusText ?: stringResource(
-                                if (enabled) R.string.dolby_on else R.string.dolby_off
-                            ),
-                            transitionSpec = {
-                                fadeIn(statusMotionScheme.fastEffectsSpec()) togetherWith
-                                    fadeOut(statusMotionScheme.fastEffectsSpec())
-                            },
-                            label = "dolby_status_text"
-                        ) { label ->
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLargeEmphasized,
-                                color = if (enabled) {
-                                    contentColor
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        if (outputDeviceText != null && outputDeviceIcon != null) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (enabled) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                },
-                                contentColor = if (enabled) {
-                                    contentColor
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = outputDeviceIcon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = outputDeviceText,
-                                        style = MaterialTheme.typography.labelSmallEmphasized,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = null,
-                    thumbContent = {
-                        val thumbMotionScheme = MaterialTheme.motionScheme
-                        AnimatedContent(
-                            targetState = enabled,
-                            transitionSpec = {
-                                (scaleIn(thumbMotionScheme.fastSpatialSpec()) +
-                                    fadeIn(thumbMotionScheme.fastEffectsSpec()))
-                                    .togetherWith(
-                                        scaleOut(thumbMotionScheme.fastSpatialSpec()) +
-                                            fadeOut(thumbMotionScheme.fastEffectsSpec())
-                                    )
-                            },
-                            label = "hero_switch_icon"
-                        ) { isChecked ->
-                            Icon(
-                                imageVector = if (isChecked) Icons.Rounded.Check else Icons.Rounded.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
 @Composable
 fun ModernProfileSelector(
     currentProfile: Int,
@@ -639,63 +381,39 @@ fun ModernSettingsCard(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Card(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = if (subtitle != null) 14.dp else 16.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(42.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (subtitle != null) {
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() },
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (subtitle != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                if (trailing != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    trailing()
                 }
             }
-
-            content()
+            trailing?.invoke()
         }
+        content()
     }
 }
 
@@ -720,7 +438,7 @@ fun ModernSettingSwitch(
         targetValue = when {
             !enabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
             checked -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "switch_row_container"
@@ -742,32 +460,6 @@ fun ModernSettingSwitch(
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "switch_row_subtitle"
-    )
-    val iconContainerColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
-            checked -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "switch_icon_bg"
-    )
-    val iconTintColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-            checked -> MaterialTheme.colorScheme.onPrimary
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "switch_icon_tint"
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (checked && enabled) 1.04f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "switch_icon_scale"
     )
 
     Surface(
@@ -803,25 +495,16 @@ fun ModernSettingSwitch(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 icon?.let {
-                    Surface(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            },
-                        shape = RoundedCornerShape(13.dp),
-                        color = iconContainerColor
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = it,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = iconTintColor
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = it,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = if (checked && enabled) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                 }
 
@@ -898,8 +581,8 @@ fun ModernSettingSlider(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
@@ -918,17 +601,11 @@ fun ModernSettingSlider(
                     modifier = Modifier.weight(1f)
                 )
 
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = valueLabel(value),
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
-                }
+                Text(
+                    text = valueLabel(value),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -980,8 +657,8 @@ fun ModernSettingSelector(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(
             modifier = Modifier
@@ -1207,7 +884,7 @@ fun ModernConfirmDialog(
         icon = {
             Surface(
                 modifier = Modifier.size(60.dp),
-                shape = MaterialShapes.Cookie9Sided.toShape(),
+                shape = RoundedCornerShape(20.dp),
                 color = iconContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {

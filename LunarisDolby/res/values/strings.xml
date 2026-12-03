@@ -181,6 +181,10 @@
     <string name="preset_import_success">Preset imported successfully</string>
     <string name="preset_export_failed">Export failed</string>
     <string name="preset_import_failed">Import failed</string>
+    <string name="eq_transfer_title">Import / Export EQ</string>
+    <string name="eq_transfer_summary">Back up or restore your equalizer settings</string>
+    <string name="eq_export_current">Export current EQ</string>
+    <string name="eq_snapshot_name">My EQ</string>
 
     <!-- Notification Access -->
     <string name="notification_access_required">Notification Access Required</string>

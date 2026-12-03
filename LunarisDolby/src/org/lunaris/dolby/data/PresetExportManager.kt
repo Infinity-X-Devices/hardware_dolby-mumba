@@ -87,10 +87,10 @@ class PresetExportManager(private val context: Context) {
         withContext(Dispatchers.IO) {
             try {
                 val json = exportPresetToJson(preset)
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    BufferedWriter(OutputStreamWriter(outputStream, Charsets.UTF_8)).use { writer ->
-                        writer.write(json)
-                    }
+                val stream = context.contentResolver.openOutputStream(uri)
+                    ?: throw IOException("Cannot open file for writing")
+                BufferedWriter(OutputStreamWriter(stream, Charsets.UTF_8)).use { writer ->
+                    writer.write(json)
                 }
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -130,10 +130,10 @@ class PresetExportManager(private val context: Context) {
                 }
                 put("presets", presetsArray)
             }
-            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                BufferedWriter(OutputStreamWriter(outputStream, Charsets.UTF_8)).use { writer ->
-                    writer.write(json.toString(2))
-                }
+            val stream = context.contentResolver.openOutputStream(uri)
+                ?: throw IOException("Cannot open file for writing")
+            BufferedWriter(OutputStreamWriter(stream, Charsets.UTF_8)).use { writer ->
+                writer.write(json.toString(2))
             }
             Result.success(Unit)
         } catch (e: Exception) {

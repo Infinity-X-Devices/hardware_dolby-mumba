@@ -45,7 +45,7 @@ private class DolbyFontFamily(context: Context) {
         size: TextUnit,
         lineHeight: TextUnit,
         weight: FontWeight = FontWeight.Normal,
-        tracking: TextUnit = 0.02.em,
+        tracking: TextUnit = (-0.035).em,
     ): TextStyle = expressiveStyle(
         fontFamily = brand ?: variableFont("variable-$token"),
         fontWeight = weight,
@@ -58,7 +58,7 @@ private class DolbyFontFamily(context: Context) {
         token: String,
         size: TextUnit,
         lineHeight: TextUnit,
-        tracking: TextUnit = 0.02.em,
+        tracking: TextUnit = (-0.035).em,
     ): TextStyle = expressiveStyle(
         fontFamily = brand ?: variableFont("variable-$token-emphasized"),
         fontWeight = FontWeight.SemiBold,
@@ -72,7 +72,7 @@ private class DolbyFontFamily(context: Context) {
         size: TextUnit,
         lineHeight: TextUnit,
         weight: FontWeight = FontWeight.Normal,
-        tracking: TextUnit = 0.02.em,
+        tracking: TextUnit = 0.em,
     ): TextStyle = expressiveStyle(
         fontFamily = plain ?: variableFont("variable-$token"),
         fontWeight = weight,
@@ -85,7 +85,7 @@ private class DolbyFontFamily(context: Context) {
         token: String,
         size: TextUnit,
         lineHeight: TextUnit,
-        tracking: TextUnit = 0.02.em,
+        tracking: TextUnit = 0.em,
     ): TextStyle = expressiveStyle(
         fontFamily = plain ?: variableFont("variable-$token-emphasized"),
         fontWeight = FontWeight.SemiBold,
@@ -123,14 +123,14 @@ private fun expressiveStyle(
     fontWeight: FontWeight,
     fontSize: TextUnit,
     lineHeight: TextUnit,
-    letterSpacing: TextUnit = 0.02.em,
+    letterSpacing: TextUnit = 0.em,
 ): TextStyle = TextStyle(
     fontFamily = fontFamily,
     fontWeight = fontWeight,
     fontSize = fontSize,
     lineHeight = lineHeight,
     letterSpacing = letterSpacing,
-    hyphens = Hyphens.Auto,
+    hyphens = Hyphens.None,
 )
 
 private fun buildExpressiveTypography(context: Context): Typography {

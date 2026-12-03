@@ -10,14 +10,12 @@ package org.lunaris.dolby.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -32,27 +31,34 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.LayoutDirection
+import org.lunaris.dolby.R
 import kotlinx.coroutines.launch
 import org.lunaris.dolby.domain.models.BandGain
 import org.lunaris.dolby.utils.HapticFeedbackHelper
@@ -70,52 +76,39 @@ fun InteractiveFrequencyResponseCurve(
     isEditable: Boolean = true
 ) {
     val haptic = rememberHapticFeedback()
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val scope = rememberCoroutineScope()
+    val currentOnBandGainChange by rememberUpdatedState(onBandGainChange)
+    val chartDescription = stringResource(
+        if (isEditable) R.string.interactive_frequency_response_summary
+        else R.string.frequency_response_ro_summary
+    )
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
     val onPrimaryContainerColor = MaterialTheme.colorScheme.onPrimaryContainer
-    val errorColor = MaterialTheme.colorScheme.error
-    val surfaceContainerHighest = MaterialTheme.colorScheme.surfaceContainerHighest
+    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
+    val surfaceContainerLow = MaterialTheme.colorScheme.surfaceContainerLow
 
     val plotInkColor by animateColorAsState(
-        targetValue = if (isActive) onPrimaryContainerColor else onSurfaceVariantColor,
+        targetValue = if (isActive && isEditable) onPrimaryContainerColor else onSurfaceVariantColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "eq_ink_color"
     )
     val curveColor by animateColorAsState(
-        targetValue = if (isActive) primaryColor else secondaryColor,
+        targetValue = if (isEditable) primaryColor else secondaryColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "eq_curve_color"
     )
     val backgroundColor by animateColorAsState(
-        targetValue = if (isActive) {
-            primaryContainerColor.copy(alpha = 0.62f)
-        } else {
-            surfaceContainerHighest
-        },
+        targetValue = if (isActive && isEditable) primaryContainerColor else surfaceContainerLow,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "eq_bg_color"
     )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isActive -> primaryColor.copy(alpha = 0.65f)
-            !isEditable -> errorColor.copy(alpha = 0.7f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        },
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "eq_border_color"
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (isActive) 1.75.dp else 1.dp,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "eq_border_width"
-    )
 
-    var draggedIndex by remember { mutableStateOf<Int?>(null) }
+    var draggedIndex by remember(bandGains.size) { mutableStateOf<Int?>(null) }
     var lastHapticDb by remember { mutableIntStateOf(0) }
     var dragPoints by remember(bandGains.size) {
         mutableStateOf(bandGains.map { it.gain.toFloat() })
@@ -163,7 +156,7 @@ fun InteractiveFrequencyResponseCurve(
         bandGains.map { it.gain.toFloat() }
     }
 
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.extraLarge
 
     Box(modifier = modifier) {
         Canvas(
@@ -171,18 +164,14 @@ fun InteractiveFrequencyResponseCurve(
                 .fillMaxSize()
                 .clip(shape)
                 .background(backgroundColor)
-                .border(
-                    width = borderWidth,
-                    color = borderColor,
-                    shape = shape
-                )
-                .pointerInput(isEditable, bandGains.size) {
+                .semantics { contentDescription = chartDescription }
+                .pointerInput(isEditable, bandGains.size, fontScale) {
                     if (isEditable && bandGains.size > 1) {
                         detectDragGestures(
                             onDragStart = { offset ->
-                                val hPad = 24.dp.toPx()
-                                val vPadTop = 28.dp.toPx()
-                                val vPadBottom = 30.dp.toPx()
+                                val hPad = 40.dp.toPx()
+                                val vPadTop = (48.dp * fontScale).toPx()
+                                val vPadBottom = (44.dp * fontScale).toPx()
                                 val plotW = (size.width - hPad * 2f).coerceAtLeast(1f)
                                 val plotH = (size.height - vPadTop - vPadBottom).coerceAtLeast(1f)
                                 val centerY = vPadTop + plotH / 2f
@@ -211,7 +200,7 @@ fun InteractiveFrequencyResponseCurve(
                                     val dy = offset.y - y
                                     val distance = sqrt(dx * dx + dy * dy)
 
-                                    if (distance < closestDistance && distance < 128f) {
+                                    if (distance < closestDistance && distance < 36.dp.toPx()) {
                                         closestDistance = distance
                                         closestIndex = index
                                     }
@@ -228,8 +217,8 @@ fun InteractiveFrequencyResponseCurve(
                             },
                             onDrag = { change, _ ->
                                 draggedIndex?.let { index ->
-                                    val vPadTop = 28.dp.toPx()
-                                    val vPadBottom = 30.dp.toPx()
+                                    val vPadTop = (48.dp * fontScale).toPx()
+                                    val vPadBottom = (44.dp * fontScale).toPx()
                                     val plotH = (size.height - vPadTop - vPadBottom).coerceAtLeast(1f)
                                     val centerY = vPadTop + plotH / 2f
                                     val halfPlotH = plotH / 2f
@@ -262,7 +251,7 @@ fun InteractiveFrequencyResponseCurve(
                                     if (index < dragPoints.size) {
                                         fromPoints = dragPoints
                                         targetPoints = dragPoints
-                                        onBandGainChange(index, dragPoints[index].roundToInt())
+                                        currentOnBandGainChange(index, dragPoints[index].roundToInt())
                                     }
                                 }
                                 draggedIndex = null
@@ -274,17 +263,15 @@ fun InteractiveFrequencyResponseCurve(
                     }
                 }
         ) {
-            val hPad = 24.dp.toPx()
-            val vPadTop = 28.dp.toPx()
-            val vPadBottom = 30.dp.toPx()
+            val hPad = 40.dp.toPx()
+            val vPadTop = (48.dp * fontScale).toPx()
+            val vPadBottom = (44.dp * fontScale).toPx()
             val plotW = (size.width - hPad * 2f).coerceAtLeast(1f)
             val plotH = (size.height - vPadTop - vPadBottom).coerceAtLeast(1f)
             val centerY = vPadTop + plotH / 2f
             val halfPlotH = plotH / 2f
 
             val gridColor = plotInkColor.copy(alpha = 0.14f)
-            val gridVerticalColor = plotInkColor.copy(alpha = 0.10f)
-            val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
 
             for (step in listOf(-1f, -0.5f, 0.5f, 1f)) {
                 val y = centerY - step * halfPlotH
@@ -300,8 +287,7 @@ fun InteractiveFrequencyResponseCurve(
                 color = plotInkColor.copy(alpha = 0.42f),
                 start = Offset(hPad, centerY),
                 end = Offset(size.width - hPad, centerY),
-                strokeWidth = 1.5.dp.toPx(),
-                pathEffect = dashEffect
+                strokeWidth = 1.dp.toPx()
             )
 
             if (bandGains.size > 1 && renderedPoints.size == bandGains.size) {
@@ -310,9 +296,9 @@ fun InteractiveFrequencyResponseCurve(
                 bandGains.forEachIndexed { index, _ ->
                     val x = hPad + index * stepX
                     drawLine(
-                        color = gridVerticalColor,
-                        start = Offset(x, vPadTop),
-                        end = Offset(x, vPadTop + plotH),
+                        color = plotInkColor.copy(alpha = 0.28f),
+                        start = Offset(x, vPadTop + plotH - 3.dp.toPx()),
+                        end = Offset(x, vPadTop + plotH + 3.dp.toPx()),
                         strokeWidth = 1.dp.toPx()
                     )
                 }
@@ -337,32 +323,11 @@ fun InteractiveFrequencyResponseCurve(
                     }
                 }
 
-                val fillPath = Path().apply {
-                    addPath(path)
-                    lineTo(hPad + plotW, vPadTop + plotH)
-                    lineTo(hPad, vPadTop + plotH)
-                    close()
-                }
-
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            curveColor.copy(alpha = if (isActive) 0.36f else 0.24f),
-                            curveColor.copy(alpha = 0.02f)
-                        ),
-                        startY = vPadTop,
-                        endY = vPadTop + plotH
-                    )
-                )
-
                 drawPath(
                     path = path,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(curveColor, tertiaryColor.takeIf { isActive } ?: curveColor, curveColor)
-                    ),
+                    color = curveColor,
                     style = Stroke(
-                        width = if (isActive) 3.5.dp.toPx() else 2.75.dp.toPx(),
+                        width = 3.dp.toPx(),
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
                     )
@@ -385,8 +350,8 @@ fun InteractiveFrequencyResponseCurve(
                             strokeWidth = 2.dp.toPx()
                         )
                         drawCircle(
-                            color = curveColor.copy(alpha = 0.24f),
-                            radius = 18.dp.toPx(),
+                            color = curveColor.copy(alpha = 0.16f),
+                            radius = 16.dp.toPx(),
                             center = Offset(x, y)
                         )
                     }
@@ -405,7 +370,7 @@ fun InteractiveFrequencyResponseCurve(
 
                     if (isBeingDragged) {
                         drawCircle(
-                            color = Color.White,
+                            color = onPrimaryColor,
                             radius = 3.dp.toPx(),
                             center = Offset(x, y)
                         )
@@ -414,31 +379,27 @@ fun InteractiveFrequencyResponseCurve(
             }
         }
 
-        val labelStride = when {
-            bandGains.size >= 18 -> 3
-            bandGains.size >= 13 -> 2
-            else -> 1
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp, start = 14.dp, end = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            bandGains.forEachIndexed { index, bandGain ->
-                val showLabel = index == 0 || index == bandGains.lastIndex || index % labelStride == 0
-                if (showLabel) {
+        // Frequency runs low to high, independent of the surrounding reading direction.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp, start = 40.dp, end = 40.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                bandGains.firstOrNull()?.let { band ->
                     Text(
-                        text = if (bandGain.frequency >= 1000) {
-                            "${bandGain.frequency / 1000}k"
-                        } else {
-                            "${bandGain.frequency}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = plotInkColor.copy(alpha = 0.85f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
+                        text = curveFrequencyLabel(band.frequency),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = plotInkColor
+                    )
+                }
+                if (bandGains.size > 1) {
+                    Text(
+                        text = curveFrequencyLabel(bandGains.last().frequency),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = plotInkColor
                     )
                 }
             }
@@ -446,30 +407,28 @@ fun InteractiveFrequencyResponseCurve(
 
         Column(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 6.dp, top = 20.dp, bottom = 24.dp),
+                .align(AbsoluteAlignment.CenterLeft)
+                .fillMaxHeight()
+                .padding(start = 8.dp, top = 40.dp * fontScale, bottom = 36.dp * fontScale),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = "+15",
                 style = MaterialTheme.typography.labelSmallEmphasized,
                 color = plotInkColor.copy(alpha = 0.72f),
-                fontSize = 9.sp,
-                modifier = Modifier.padding(vertical = 10.dp)
+                fontSize = 10.sp
             )
             Text(
                 text = "0",
                 style = MaterialTheme.typography.labelSmallEmphasized,
                 color = plotInkColor.copy(alpha = 0.85f),
-                fontSize = 9.sp,
-                modifier = Modifier.padding(vertical = 10.dp)
+                fontSize = 10.sp
             )
             Text(
-                text = "-15",
+                text = "−15",
                 style = MaterialTheme.typography.labelSmallEmphasized,
                 color = plotInkColor.copy(alpha = 0.72f),
-                fontSize = 9.sp,
-                modifier = Modifier.padding(vertical = 10.dp)
+                fontSize = 10.sp
             )
         }
 
@@ -486,26 +445,28 @@ fun InteractiveFrequencyResponseCurve(
             val activeIdx = draggedIndex ?: 0
             if (activeIdx in bandGains.indices && activeIdx < renderedPoints.size) {
                 val freq = bandGains[activeIdx].frequency
-                val freqLabel = if (freq >= 1000) "%.1f kHz".format(freq / 1000f) else "$freq Hz"
+                val freqLabel = curveFrequencyLabel(freq)
                 val gainDb = renderedPoints[activeIdx] / 10f
                 val sign = if (gainDb > 0.05f) "+" else ""
 
                 Surface(
                     shape = CircleShape,
                     color = primaryColor,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shadowElevation = 4.dp
+                    contentColor = onPrimaryColor
                 ) {
                     Text(
                         text = "$freqLabel · $sign%.1f dB".format(gainDb + 0f),
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        style = MaterialTheme.typography.titleSmallEmphasized,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
             }
         }
     }
 }
+
+private fun curveFrequencyLabel(frequency: Int): String =
+    if (frequency >= 1000) "%.1f kHz".format(frequency / 1000f) else "$frequency Hz"
 
 @Composable
 fun CompactFrequencyResponseCurve(
@@ -567,23 +528,6 @@ fun CompactFrequencyResponseCurve(
                     path.cubicTo(cpX1, prevY, cpX2, y, x, y)
                 }
             }
-
-            val fillPath = Path().apply {
-                addPath(path)
-                lineTo(hPad + plotW, size.height)
-                lineTo(hPad, size.height)
-                close()
-            }
-
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        curveColor.copy(alpha = 0.28f),
-                        curveColor.copy(alpha = 0.02f)
-                    )
-                )
-            )
 
             drawPath(
                 path = path,

@@ -2,27 +2,17 @@
  * Copyright (C) 2026 Lunaris AOSP
  * SPDX-License-Identifier: Apache-2.0
  */
-
-@file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
-)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
 package org.lunaris.dolby.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -35,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -57,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
@@ -79,16 +67,16 @@ fun ProfileSelector(
 ) {
     val profiles = stringArrayResource(R.array.dolby_profile_entries)
     val values = stringArrayResource(R.array.dolby_profile_values)
+    val options = remember(profiles, values) {
+        profiles.mapIndexedNotNull { index, name ->
+            values.getOrNull(index)?.toIntOrNull()?.let { it to name }
+        }
+    }
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
-    val options = profiles.mapIndexedNotNull { index, name ->
-        values.getOrNull(index)?.toIntOrNull()?.let { it to name }
-    }
-    val selectProfile: (Int) -> Unit = { value ->
+    val select: (Int) -> Unit = { value ->
         if (value != currentProfile) {
-            scope.launch {
-                haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
-            }
+            scope.launch { haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK) }
             onProfileChange(value)
         }
     }
@@ -99,46 +87,39 @@ fun ProfileSelector(
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier
+            Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(6.dp)
                 .selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             options.firstOrNull { it.first == 0 }?.let { (value, name) ->
                 ProfileTile(
                     title = name,
-                    icon = Icons.Rounded.AutoAwesome,
+                    icon = profileIconFor(value),
                     selected = currentProfile == value,
-                    onClick = { selectProfile(value) },
-                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { select(value) },
                     subtitle = stringResource(R.string.dolby_profile_dynamic_summary),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val readableWidth = maxWidth / LocalDensity.current.fontScale
-                val columns = when {
-                    readableWidth >= 420.dp -> 3
-                    readableWidth >= 240.dp -> 2
-                    else -> 1
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val columns = if (maxWidth / LocalDensity.current.fontScale >= 280.dp) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     options.filter { it.first != 0 }.chunked(columns).forEach { row ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             row.forEach { (value, name) ->
                                 ProfileTile(
                                     title = name,
                                     icon = profileIconFor(value),
                                     selected = currentProfile == value,
-                                    onClick = { selectProfile(value) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
+                                    onClick = { select(value) },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -170,161 +151,42 @@ private fun ProfileTile(
     subtitle: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "profile_press",
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val radius by animateDpAsState(
+        if (pressed) 16.dp else if (selected) 28.dp else 20.dp,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "profile_shape",
     )
-    val cornerRadius by animateDpAsState(
-        targetValue = when {
-            pressed -> 14.dp
-            selected -> 28.dp
-            else -> 20.dp
-        },
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "profile_corner",
+    val container by animateColorAsState(
+        if (selected) colors.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "profile_surface",
     )
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.surfaceContainerHigh,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "profile_container",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.onPrimary else colors.onSurface,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "profile_content",
-    )
-
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .semantics { role = Role.RadioButton },
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        contentColor = contentColor,
-        interactionSource = interactionSource,
+        modifier = modifier.expressivePress(interaction).semantics { role = Role.RadioButton },
+        interactionSource = interaction,
+        shape = RoundedCornerShape(radius),
+        color = container,
+        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface,
     ) {
-        if (subtitle != null) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ProfileIcon(icon, selected)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (selected) contentColor.copy(alpha = 0.88f) else colors.onSurfaceVariant,
-                    )
-                }
-                ProfileSelectionMark(selected)
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .heightIn(min = 104.dp)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ProfileIcon(icon, selected)
-                    ProfileSelectionMark(selected)
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(title, style = MaterialTheme.typography.titleSmallEmphasized)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileIcon(icon: ImageVector, selected: Boolean) {
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "profile_icon_bg"
-    )
-    val tintColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "profile_icon_tint"
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "profile_icon_scale"
-    )
-
-    Surface(
-        modifier = Modifier
-            .size(38.dp)
-            .graphicsLayer {
-                scaleX = iconScale
-                scaleY = iconScale
-            },
-        shape = RoundedCornerShape(13.dp),
-        color = bgColor,
-        contentColor = tintColor,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun ProfileSelectionMark(selected: Boolean) {
-    Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-        AnimatedVisibility(
-            visible = selected,
-            enter = scaleIn(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            ) + fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
-            exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec()) +
-                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+        Row(
+            Modifier.heightIn(min = if (subtitle == null) 68.dp else 80.dp).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.onPrimary,
-                contentColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(22.dp)
-                        .padding(3.dp),
-                )
+            Icon(
+                if (selected) Icons.Rounded.Check else icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

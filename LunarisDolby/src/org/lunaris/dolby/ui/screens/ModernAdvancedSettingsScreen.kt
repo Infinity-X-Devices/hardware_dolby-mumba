@@ -40,11 +40,7 @@ import androidx.compose.material.icons.rounded.SpatialAudio
 import androidx.compose.material.icons.rounded.SpatialTracking
 import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SurroundSound
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -74,7 +70,6 @@ import org.lunaris.dolby.ui.components.ExpressiveLoadingState
 import org.lunaris.dolby.ui.components.ModernSettingSelector
 import org.lunaris.dolby.ui.components.ModernSettingSlider
 import org.lunaris.dolby.ui.components.ModernSettingSwitch
-import org.lunaris.dolby.ui.components.ModernSettingsCard
 import org.lunaris.dolby.ui.components.groupedCardShape
 import org.lunaris.dolby.ui.viewmodel.DolbyViewModel
 
@@ -172,7 +167,7 @@ private fun ModernAdvancedSettingsContent(
             end = 20.dp,
             bottom = 16.dp + bottomPadding,
         ),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(28.dp)
     ) {
         item {
             DolbyPageHeading(
@@ -185,9 +180,8 @@ private fun ModernAdvancedSettingsContent(
 
         if (state.settings.enabled) {
             item {
-                ModernSettingsCard(
-                    title = stringResource(R.string.dolby_category_settings),
-                    icon = Icons.Rounded.Tune
+                AdvancedControlSection(
+                    title = stringResource(R.string.dolby_category_settings)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -196,7 +190,6 @@ private fun ModernAdvancedSettingsContent(
                                 title = stringResource(R.string.dolby_bass_enhancer),
                                 subtitle = stringResource(R.string.dolby_bass_enhancer_summary),
                                 checked = bassOn,
-                                badgeText = "${state.profileSettings.bassLevel}%",
                                 shape = groupedCardShape(first = true, last = false),
                                 onCheckedChange = { enabled ->
                                     if (enabled && state.profileSettings.bassLevel == 0) {
@@ -245,7 +238,6 @@ private fun ModernAdvancedSettingsContent(
                                 title = stringResource(R.string.dolby_mid_enhancer),
                                 subtitle = stringResource(R.string.dolby_mid_enhancer_summary),
                                 checked = midOn,
-                                badgeText = "${state.profileSettings.midLevel}%",
                                 shape = groupedCardShape(first = false, last = false),
                                 onCheckedChange = { enabled ->
                                     if (enabled && state.profileSettings.midLevel == 0) {
@@ -283,7 +275,6 @@ private fun ModernAdvancedSettingsContent(
                                 title = stringResource(R.string.dolby_treble_enhancer),
                                 subtitle = stringResource(R.string.dolby_treble_enhancer_summary),
                                 checked = trebleOn,
-                                badgeText = "${state.profileSettings.trebleLevel}%",
                                 shape = groupedCardShape(first = false, last = !trebleOn),
                                 onCheckedChange = { enabled ->
                                     if (enabled && state.profileSettings.trebleLevel == 0) {
@@ -322,68 +313,57 @@ private fun ModernAdvancedSettingsContent(
                 item {
                     val spatial = state.spatialAudio
                     val showHeadTracking = spatial.enabled && spatial.headTrackingAvailable
-                    ModernSettingsCard(
-                        title = stringResource(R.string.dolby_spatial_audio),
-                        icon = Icons.Rounded.SpatialAudio
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ModernSettingSwitch(
-                                title = stringResource(R.string.dolby_spatial_audio),
-                                subtitle = stringResource(
-                                    if (spatial.available) {
-                                        R.string.dolby_spatial_audio_summary
-                                    } else {
-                                        R.string.dolby_spatial_audio_unavailable
-                                    }
-                                ),
-                                checked = spatial.enabled,
-                                enabled = spatial.available,
-                                shape = groupedCardShape(first = true, last = !showHeadTracking),
-                                onCheckedChange = { viewModel.setSpatialAudioEnabled(it) },
-                                icon = Icons.Rounded.SpatialAudio
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ModernSettingSwitch(
+                            title = stringResource(R.string.dolby_spatial_audio),
+                            subtitle = stringResource(
+                                if (spatial.available) {
+                                    R.string.dolby_spatial_audio_summary
+                                } else {
+                                    R.string.dolby_spatial_audio_unavailable
+                                }
+                            ),
+                            checked = spatial.enabled,
+                            enabled = spatial.available,
+                            shape = groupedCardShape(first = true, last = !showHeadTracking),
+                            onCheckedChange = { viewModel.setSpatialAudioEnabled(it) },
+                            icon = Icons.Rounded.SpatialAudio
+                        )
 
-                            AnimatedVisibility(
-                                visible = showHeadTracking,
-                                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
-                            ) {
-                                ModernSettingSwitch(
-                                    title = stringResource(R.string.dolby_head_tracking),
-                                    subtitle = stringResource(R.string.dolby_head_tracking_summary),
-                                    checked = spatial.headTrackingEnabled,
-                                    shape = groupedCardShape(first = false, last = true),
-                                    onCheckedChange = { viewModel.setHeadTrackingEnabled(it) },
-                                    icon = Icons.Rounded.SpatialTracking
-                                )
-                            }
+                        AnimatedVisibility(
+                            visible = showHeadTracking,
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                        ) {
+                            ModernSettingSwitch(
+                                title = stringResource(R.string.dolby_head_tracking),
+                                subtitle = stringResource(R.string.dolby_head_tracking_summary),
+                                checked = spatial.headTrackingEnabled,
+                                shape = groupedCardShape(first = false, last = true),
+                                onCheckedChange = { viewModel.setHeadTrackingEnabled(it) },
+                                icon = Icons.Rounded.SpatialTracking
+                            )
                         }
                     }
                 }
             }
 
             item {
-                ModernSettingsCard(
+                ModernSettingSwitch(
                     title = stringResource(R.string.dolby_volume_leveler),
-                    icon = Icons.Rounded.VolumeDown
-                ) {
-                    ModernSettingSwitch(
-                        title = stringResource(R.string.dolby_volume_leveler),
-                        subtitle = stringResource(R.string.dolby_volume_leveler_summary),
-                        checked = state.settings.volumeLevelerEnabled,
-                        onCheckedChange = { viewModel.setVolumeLeveler(it) },
-                        icon = Icons.Rounded.BarChart
-                    )
-                }
+                    subtitle = stringResource(R.string.dolby_volume_leveler_summary),
+                    checked = state.settings.volumeLevelerEnabled,
+                    onCheckedChange = { viewModel.setVolumeLeveler(it) },
+                    icon = Icons.Rounded.BarChart
+                )
             }
 
             if (state.settings.currentProfile != 0) {
                 item {
-                    ModernSettingsCard(
-                        title = stringResource(R.string.dolby_surround_virtualizer),
-                        icon = Icons.Rounded.SurroundSound
+                    AdvancedControlSection(
+                        title = stringResource(R.string.dolby_surround_virtualizer)
                     ) {
                         if (state.isOnSpeaker) {
                             ModernSettingSwitch(
@@ -399,7 +379,6 @@ private fun ModernAdvancedSettingsContent(
                                     title = stringResource(R.string.dolby_hp_virtualizer),
                                     subtitle = stringResource(R.string.dolby_hp_virtualizer_summary),
                                     checked = state.profileSettings.headphoneVirtualizerEnabled,
-                                    badgeText = state.profileSettings.stereoWideningAmount.toString(),
                                     onCheckedChange = { viewModel.setHeadphoneVirtualizer(it) },
                                     icon = Icons.Rounded.Headphones
                                 )
@@ -425,35 +404,29 @@ private fun ModernAdvancedSettingsContent(
                 }
 
                 item {
-                    ModernSettingsCard(
-                        title = stringResource(R.string.dolby_dialogue_enhancer),
-                        icon = Icons.Rounded.RecordVoiceOver
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ModernSettingSwitch(
-                                title = stringResource(R.string.dolby_dialogue_enhancer),
-                                subtitle = stringResource(R.string.dolby_dialogue_enhancer_summary),
-                                checked = state.profileSettings.dialogueEnhancerEnabled,
-                                badgeText = state.profileSettings.dialogueEnhancerAmount.toString(),
-                                onCheckedChange = { viewModel.setDialogueEnhancer(it) },
-                                icon = Icons.Rounded.RecordVoiceOver
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModernSettingSwitch(
+                            title = stringResource(R.string.dolby_dialogue_enhancer),
+                            subtitle = stringResource(R.string.dolby_dialogue_enhancer_summary),
+                            checked = state.profileSettings.dialogueEnhancerEnabled,
+                            onCheckedChange = { viewModel.setDialogueEnhancer(it) },
+                            icon = Icons.Rounded.RecordVoiceOver
+                        )
 
-                            AnimatedVisibility(
-                                visible = state.profileSettings.dialogueEnhancerEnabled,
-                                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
-                            ) {
-                                ModernSettingSlider(
-                                    title = stringResource(R.string.dolby_dialogue_enhancer_dolby_strength),
-                                    value = state.profileSettings.dialogueEnhancerAmount,
-                                    onValueChange = { viewModel.setDialogueEnhancerAmount(it.toInt()) },
-                                    valueRange = 1f..12f,
-                                    steps = 10
-                                )
-                            }
+                        AnimatedVisibility(
+                            visible = state.profileSettings.dialogueEnhancerEnabled,
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                                expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                        ) {
+                            ModernSettingSlider(
+                                title = stringResource(R.string.dolby_dialogue_enhancer_dolby_strength),
+                                value = state.profileSettings.dialogueEnhancerAmount,
+                                onValueChange = { viewModel.setDialogueEnhancerAmount(it.toInt()) },
+                                valueRange = 1f..12f,
+                                steps = 10
+                            )
                         }
                     }
                 }
@@ -461,7 +434,7 @@ private fun ModernAdvancedSettingsContent(
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     ) {
@@ -487,23 +460,30 @@ private fun ModernAdvancedSettingsContent(
             }
         } else {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    ExpressiveEmptyState(
-                        icon = Icons.Rounded.PowerSettingsNew,
-                        title = stringResource(R.string.dolby_disabled_title),
-                        subtitle = stringResource(R.string.dolby_disabled_advanced_summary),
-                        actionLabel = stringResource(R.string.dolby_enable_action),
-                        onAction = { viewModel.setDolbyEnabled(true) }
-                    )
-                }
+                ExpressiveEmptyState(
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    title = stringResource(R.string.dolby_disabled_title),
+                    subtitle = stringResource(R.string.dolby_disabled_advanced_summary),
+                    actionLabel = stringResource(R.string.dolby_enable_action),
+                    onAction = { viewModel.setDolbyEnabled(true) }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun AdvancedControlSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 4.dp)
+        )
+        content()
     }
 }
